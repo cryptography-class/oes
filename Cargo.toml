@@ -26,7 +26,7 @@ pclmulqdq = []
 vpclmulqdq = ["pclmulqdq"]
 # Hybrid public-key encryption with the X-Wing key encapsulation mechanism
 # (X25519 combined with ML-KEM-768), whose shared secret keys AES-256-GCM.
-xwing = ["dep:x-wing"]
+xwing = ["dep:x-wing", "dep:serde", "dep:serde_json", "dep:sha2"]
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
@@ -34,6 +34,11 @@ getrandom = "0.2"
 # Decodes and encodes PNG and BMP for the pixel encryption demo.
 image = { version = "0.25", default-features = false, features = ["png", "bmp"] }
 rayon = "1.12"
+# Reads and writes the JSON metadata of hybrid files.
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+# SHA-256 fingerprints of X-Wing public keys.
+sha2 = { version = "0.11", optional = true }
 # X-Wing key encapsulation (draft-connolly-cfrg-xwing-kem-11), pinned to one commit.
 x-wing = { git = "https://github.com/cryptography-class/x-wing", rev = "5c4dc809cc0f02aca4595f669de8ec8a7bcd9a34", optional = true }
 
