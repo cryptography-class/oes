@@ -1,6 +1,8 @@
 pub mod bits;
 pub mod ciphers;
 pub mod container;
+#[cfg(feature = "xwing")]
+pub mod hybrid;
 pub mod keys;
 pub mod modes;
 pub mod padding;
