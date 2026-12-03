@@ -205,6 +205,14 @@ fn parse_refuses_invalid_metadata() {
         ("too large", too_large, |e| {
             matches!(e, MetadataError::TooLarge { max: 16384, .. })
         }),
+        // The same fields as a positional array, which serde alone would accept.
+        (
+            "array",
+            format!(
+                "[2, \"aes-256\", \"gcm\", \"none\", \"{IV}\", \"{TAG}\", \"x-wing\", \"{kem}\", 135, 0, 0, null]"
+            ),
+            |e| matches!(e, MetadataError::Json(e) if e.to_string().contains("JSON object")),
+        ),
         ("truncated", sample_json()[..100].to_owned(), |e| {
             matches!(e, MetadataError::Json(_))
         }),

@@ -25,13 +25,15 @@
 //!
 //! On reading, `std-aes-256` is accepted as another name for `aes-256`, a missing
 //! `padding_scheme` means `none`, hex may be in either case, and unknown fields
-//! are ignored. A field that appears twice is refused.
+//! are ignored. A known field that appears twice is refused; a repeated unknown
+//! field isn't noticed.
 //!
 //! The metadata isn't authenticated: the AAD is empty and the tag covers only
 //! the ciphertext. A changed `iv`, `tag` or `kem_ciphertext` still fails the tag
-//! check, because each changes the key, the keystream or the tag compared. A
-//! changed length either changes which bytes are taken as ciphertext, which fails
-//! the tag check, or no longer matches the length of the encrypted file.
+//! check, because each changes the key, the keystream or the tag compared. The
+//! clear parts and the three lengths aren't protected at all: clear bytes added
+//! or changed at either end of the encrypted file, with the lengths changed to
+//! match, go undetected.
 
 use std::fs::File;
 use std::io::{self, Read};
@@ -112,7 +114,7 @@ impl Metadata {
     /// - [`MetadataError::TooLarge`] if `json` is over [`MAX_LEN`](Self::MAX_LEN)
     ///   bytes. It isn't parsed.
     /// - [`MetadataError::Json`] if `json` isn't a JSON object with the
-    ///   documented fields and types, or a field appears twice.
+    ///   documented fields and types, or a known field appears twice.
     /// - [`MetadataError::UnsupportedVersion`] if `version` isn't 2.
     /// - [`MetadataError::Unsupported`] if `cipher`, `mode`, `padding_scheme` or
     ///   `kem` names something other than the profile's.
@@ -129,6 +131,12 @@ impl Metadata {
                 max: Self::MAX_LEN,
                 actual: json.len() as u64,
             });
+        }
+        // Serde would also accept the fields as a positional JSON array.
+        if json.trim_ascii_start().first() != Some(&b'{') {
+            return Err(MetadataError::Json(
+                <serde_json::Error as serde::de::Error>::custom("expected a JSON object"),
+            ));
         }
         let raw: Raw = serde_json::from_slice(json)?;
 

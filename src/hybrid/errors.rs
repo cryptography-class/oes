@@ -73,8 +73,8 @@ pub enum MetadataError {
     /// The metadata is larger than [`Metadata::MAX_LEN`](super::Metadata::MAX_LEN),
     /// so it wasn't parsed.
     TooLarge { max: usize, actual: u64 },
-    /// The text isn't valid JSON, a field has the wrong JSON type, or a field
-    /// appears twice.
+    /// The text isn't a valid JSON object, a field has the wrong JSON type, or a
+    /// known field appears twice.
     Json(serde_json::Error),
     /// The `version` field isn't 2.
     UnsupportedVersion(i64),

@@ -188,10 +188,10 @@ fn decode(text: &[u8], label: &'static str, out: &mut [u8]) -> Result<(), KeyFil
 }
 
 /// Reads a whole key file after checking its size, erasing what was read if
-/// reading fails.
+/// reading fails or the file turns out too large.
 fn read_limited(path: &Path) -> Result<Vec<u8>, KeyFileError> {
     let with_path = |e: io::Error| io::Error::new(e.kind(), format!("{}: {e}", path.display()));
-    let mut file = File::open(path).map_err(with_path)?;
+    let file = File::open(path).map_err(with_path)?;
     let len = file.metadata().map_err(with_path)?.len();
     if len > MAX_KEY_FILE_LEN as u64 {
         return Err(KeyFileError::TooLarge {
@@ -199,11 +199,24 @@ fn read_limited(path: &Path) -> Result<Vec<u8>, KeyFileError> {
             actual: len,
         });
     }
-    // At most `MAX_KEY_FILE_LEN`, checked above.
-    let mut text = vec![0u8; len as usize];
-    if let Err(e) = file.read_exact(&mut text) {
+    // One byte more than the limit, so a file that grew since the size check is
+    // refused. The capacity covers it all, so the text is never reallocated,
+    // which would leave a copy in freed memory.
+    let mut text = Vec::with_capacity(MAX_KEY_FILE_LEN + 1);
+    let result = file
+        .take(MAX_KEY_FILE_LEN as u64 + 1)
+        .read_to_end(&mut text);
+    if let Err(e) = result {
         wipe(&mut text);
         return Err(with_path(e).into());
+    }
+    if text.len() > MAX_KEY_FILE_LEN {
+        let actual = text.len() as u64;
+        wipe(&mut text);
+        return Err(KeyFileError::TooLarge {
+            max: MAX_KEY_FILE_LEN,
+            actual,
+        });
     }
     Ok(text)
 }
