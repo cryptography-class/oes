@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.89"
 
 [features]
-default = ["interleave", "aes-ni", "vaes", "pclmulqdq", "vpclmulqdq"]
+default = ["interleave", "aes-ni", "vaes", "pclmulqdq", "vpclmulqdq", "xwing"]
 # Experimental: DES encrypts and decrypts four independent blocks together in
 # `encrypt_blocks` and `decrypt_blocks`. Interleaving isn't part of FIPS 46-3, and
 # the output is the same with or without it.
@@ -24,6 +24,9 @@ pclmulqdq = []
 # multiply instruction when it is available, two blocks per instruction. The output
 # is the same with or without it.
 vpclmulqdq = ["pclmulqdq"]
+# Hybrid public-key encryption with the X-Wing key encapsulation mechanism
+# (X25519 combined with ML-KEM-768), whose shared secret keys AES-256-GCM.
+xwing = ["dep:x-wing"]
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
@@ -31,6 +34,8 @@ getrandom = "0.2"
 # Decodes and encodes PNG and BMP for the pixel encryption demo.
 image = { version = "0.25", default-features = false, features = ["png", "bmp"] }
 rayon = "1.12"
+# X-Wing key encapsulation (draft-connolly-cfrg-xwing-kem-11), pinned to one commit.
+x-wing = { git = "https://github.com/cryptography-class/x-wing", rev = "5c4dc809cc0f02aca4595f669de8ec8a7bcd9a34", optional = true }
 
 # Used only by benchmarks and the library comparison tests, never by the
 # implementation: RustCrypto is the reference implementation that DES, AES, ECB,
