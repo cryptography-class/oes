@@ -5,3 +5,5 @@ pub mod args;
 pub mod commands;
 pub mod memory;
 mod pixel;
+#[cfg(feature = "xwing")]
+mod xwing;

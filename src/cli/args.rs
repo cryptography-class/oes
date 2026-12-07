@@ -35,6 +35,9 @@ pub enum Command {
     PixelEncrypt(PixelEncryptArgs),
     /// Restore the pixels of an image encrypted by pixel-encrypt.
     PixelDecrypt(PixelDecryptArgs),
+    /// Encrypt files for a recipient's X-Wing public key (X-Wing + AES-256-GCM).
+    #[cfg(feature = "xwing")]
+    Xwing(XwingArgs),
 }
 
 /// Options of the `keygen` command.
@@ -150,6 +153,99 @@ pub struct PixelDecryptArgs {
     /// Binary key file used to encrypt.
     #[arg(short, long)]
     pub key: PathBuf,
+    /// Replace the output file if it exists.
+    #[arg(long)]
+    pub force: bool,
+}
+
+/// Options of the `xwing` command group.
+#[cfg(feature = "xwing")]
+#[derive(Args)]
+pub struct XwingArgs {
+    #[command(subcommand)]
+    pub command: XwingCommand,
+}
+
+/// The commands of `xwing`.
+#[cfg(feature = "xwing")]
+#[derive(Subcommand)]
+pub enum XwingCommand {
+    /// Generate a key pair: a private key file and a public key file.
+    Keygen(XwingKeygenArgs),
+    /// Print the SHA-256 fingerprint of a public key, to compare with its owner.
+    Fingerprint(XwingFingerprintArgs),
+    /// Encrypt a file for the owner of a public key.
+    Encrypt(XwingEncryptArgs),
+    /// Restore a file encrypted for your public key.
+    Decrypt(XwingDecryptArgs),
+}
+
+/// Options of `xwing keygen`.
+#[cfg(feature = "xwing")]
+#[derive(Args)]
+pub struct XwingKeygenArgs {
+    /// Name of the key pair: creates NAME.key (private) and NAME.pub (public).
+    #[arg(short, long, value_name = "NAME")]
+    pub output: PathBuf,
+    /// Replace the key files if they exist.
+    #[arg(long)]
+    pub force: bool,
+}
+
+/// Options of `xwing fingerprint`.
+#[cfg(feature = "xwing")]
+#[derive(Args)]
+pub struct XwingFingerprintArgs {
+    /// Public key file.
+    #[arg(short, long)]
+    pub key: PathBuf,
+}
+
+/// Options of `xwing encrypt`.
+#[cfg(feature = "xwing")]
+#[derive(Args)]
+pub struct XwingEncryptArgs {
+    /// File to encrypt.
+    #[arg(short, long)]
+    pub input: PathBuf,
+    /// Encrypted file to create.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// The recipient's public key file.
+    #[arg(short, long)]
+    pub recipient: PathBuf,
+    /// Metadata file to create [default: the output path plus .metadata].
+    #[arg(long)]
+    pub meta: Option<PathBuf>,
+    /// Size of the read and write buffer, in bytes.
+    #[arg(long, default_value_t = DEFAULT_BUFFER_SIZE as u64,
+          value_parser = clap::value_parser!(u64).range(1..=MAX_BUFFER_SIZE as u64))]
+    pub buffer_size: u64,
+    /// Replace the output files if they exist.
+    #[arg(long)]
+    pub force: bool,
+}
+
+/// Options of `xwing decrypt`.
+#[cfg(feature = "xwing")]
+#[derive(Args)]
+pub struct XwingDecryptArgs {
+    /// Encrypted file.
+    #[arg(short, long)]
+    pub input: PathBuf,
+    /// File to restore.
+    #[arg(short, long)]
+    pub output: PathBuf,
+    /// Your private key file.
+    #[arg(short, long)]
+    pub key: PathBuf,
+    /// Metadata file [default: the input path plus .metadata].
+    #[arg(long)]
+    pub meta: Option<PathBuf>,
+    /// Size of the read and write buffer, in bytes.
+    #[arg(long, default_value_t = DEFAULT_BUFFER_SIZE as u64,
+          value_parser = clap::value_parser!(u64).range(1..=MAX_BUFFER_SIZE as u64))]
+    pub buffer_size: u64,
     /// Replace the output file if it exists.
     #[arg(long)]
     pub force: bool,

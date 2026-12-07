@@ -21,6 +21,8 @@ use oes::stream::{
 use super::args::{Cli, Command, DecryptArgs, EncryptArgs, KeygenArgs, PaddingArg};
 use super::memory::peak_heap_bytes;
 use super::pixel::{pixel_decrypt, pixel_encrypt};
+#[cfg(feature = "xwing")]
+use super::xwing::xwing;
 
 pub(super) type CliResult<T> = Result<T, Box<dyn Error>>;
 
@@ -35,6 +37,8 @@ pub fn run(cli: Cli) -> CliResult<()> {
         Command::Decrypt(args) => decrypt(&args, cli.threads),
         Command::PixelEncrypt(args) => pixel_encrypt(&args, cli.threads),
         Command::PixelDecrypt(args) => pixel_decrypt(&args, cli.threads),
+        #[cfg(feature = "xwing")]
+        Command::Xwing(args) => xwing(&args.command, cli.threads),
     }
 }
 
@@ -520,11 +524,11 @@ pub(super) fn seconds(elapsed: Duration) -> String {
     format!("{:.3} s", elapsed.as_secs_f64())
 }
 
-fn throughput(bytes: u64, elapsed: Duration) -> String {
+pub(super) fn throughput(bytes: u64, elapsed: Duration) -> String {
     let secs = elapsed.as_secs_f64().max(1e-9);
     format!("{:.1} MiB/s", bytes as f64 / MIB / secs)
 }
 
-fn mib(bytes: u64) -> String {
+pub(super) fn mib(bytes: u64) -> String {
     format!("{:.1} MiB", bytes as f64 / MIB)
 }
