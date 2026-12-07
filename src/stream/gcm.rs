@@ -52,11 +52,43 @@ const BLOCK_LEN: usize = 16;
 /// assert_eq!(plaintext, b"any length");
 /// ```
 pub fn encrypt_gcm_stream<C, R, W>(
-    mut encryptor: GcmEncryptor<C>,
+    encryptor: GcmEncryptor<C>,
     reader: &mut R,
     writer: &mut W,
     buf_size: usize,
 ) -> Result<ByteCounts, StreamError>
+where
+    C: BlockCipher,
+    R: Read + ?Sized,
+    W: Write + ?Sized,
+{
+    let (mut counts, tag) = encrypt_gcm_stream_detached(encryptor, reader, writer, buf_size)?;
+    writer.write_all(&tag)?;
+    counts.bytes_out += TAG_LEN as u64;
+    writer.flush()?;
+    Ok(counts)
+}
+
+/// Encrypts everything from `reader` into `writer` in GCM, and returns the tag
+/// instead of writing it.
+///
+/// The output is the ciphertext alone, as long as the input. For a format that
+/// stores the tag elsewhere; [`encrypt_gcm_stream`] writes the tag after the
+/// ciphertext.
+///
+/// # Arguments
+///
+/// As for [`encrypt_gcm_stream`].
+///
+/// # Errors
+///
+/// As for [`encrypt_gcm_stream`].
+pub fn encrypt_gcm_stream_detached<C, R, W>(
+    mut encryptor: GcmEncryptor<C>,
+    reader: &mut R,
+    writer: &mut W,
+    buf_size: usize,
+) -> Result<(ByteCounts, [u8; TAG_LEN]), StreamError>
 where
     C: BlockCipher,
     R: Read + ?Sized,
@@ -82,10 +114,8 @@ where
         }
     }
 
-    writer.write_all(&encryptor.finish())?;
-    counts.bytes_out += TAG_LEN as u64;
     writer.flush()?;
-    Ok(counts)
+    Ok((counts, encryptor.finish()))
 }
 
 /// Decrypts everything from `reader` into `writer` in GCM, and checks the tag at

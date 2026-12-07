@@ -9,7 +9,9 @@ use crate::modes::gcm::TAG_LEN;
 use crate::modes::{GcmDecryptor, GcmEncryptor};
 use crate::stream::errors::StreamError;
 use crate::stream::test_util::TempDir;
-use crate::stream::{AtomicFile, decrypt_gcm_stream, encrypt_gcm_stream};
+use crate::stream::{
+    AtomicFile, decrypt_gcm_stream, encrypt_gcm_stream, encrypt_gcm_stream_detached,
+};
 
 const KEY: [u8; 16] = [0x2B; 16];
 const NONCE: [u8; 12] = [0x5A; 12];
@@ -63,6 +65,23 @@ fn encrypt_gcm_stream_matches_one_update_call_for_any_buffer_or_read_size() {
             }
         }
     }
+}
+
+// ---- encrypt_gcm_stream_detached ----
+
+#[test]
+fn encrypt_gcm_stream_detached_returns_the_tag_instead_of_writing_it() {
+    let data = sample(70);
+    let expected = sealed(&data);
+
+    let mut out = Vec::new();
+    let (counts, tag) =
+        encrypt_gcm_stream_detached(encryptor(), &mut Cursor::new(&data), &mut out, 32).unwrap();
+
+    assert_eq!(out, expected[..data.len()]);
+    assert_eq!(tag, expected[data.len()..]);
+    assert_eq!(counts.bytes_in, data.len() as u64);
+    assert_eq!(counts.bytes_out, data.len() as u64);
 }
 
 // ---- decrypt_gcm_stream ----
