@@ -1,6 +1,10 @@
 use std::fmt;
 use std::io;
 
+use super::hex;
+use crate::modes::errors::ModeError;
+use crate::stream::errors::StreamError;
+
 /// The ways reading or writing an X-Wing key file can fail. None of them holds
 /// key bytes or key file text, so they are safe to print.
 #[derive(Debug)]
@@ -138,5 +142,94 @@ impl From<io::Error> for MetadataError {
 impl From<serde_json::Error> for MetadataError {
     fn from(e: serde_json::Error) -> Self {
         Self::Json(e)
+    }
+}
+
+/// The ways hybrid encryption or decryption can fail. None of them holds key
+/// bytes or the shared secret, so they are safe to print.
+#[derive(Debug)]
+pub enum HybridError {
+    /// Reading or writing failed, or the nonce couldn't be drawn.
+    Io(io::Error),
+    /// X-Wing encapsulation failed to get randomness.
+    Kem(x_wing::Error),
+    /// The GCM mode refused its parameters.
+    Mode(ModeError),
+    /// The metadata lengths don't fit together.
+    Metadata(MetadataError),
+    /// Streaming the data failed: an I/O error, a message too long for GCM, or a
+    /// failed tag check.
+    Stream(StreamError),
+    /// The metadata names a recipient other than the owner of the private key.
+    /// Both values are public key fingerprints.
+    WrongRecipient { file: [u8; 32], key: [u8; 32] },
+    /// The encrypted file doesn't hold the number of bytes the metadata records.
+    WrongLength { expected: u64 },
+}
+
+impl fmt::Display for HybridError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(e) => write!(f, "{e}"),
+            Self::Kem(e) => write!(f, "key encapsulation failed: {e}"),
+            Self::Mode(e) => write!(f, "{e}"),
+            Self::Metadata(e) => write!(f, "{e}"),
+            Self::Stream(e) => write!(f, "{e}"),
+            Self::WrongRecipient { file, key } => write!(
+                f,
+                "the file was encrypted for the public key with fingerprint {}, \
+                 but the private key belongs to {}",
+                hex::encode(file),
+                hex::encode(key)
+            ),
+            Self::WrongLength { expected } => write!(
+                f,
+                "the encrypted file doesn't hold the {expected} bytes the metadata \
+                 records (truncated or extended file)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for HybridError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(e) => Some(e),
+            Self::Kem(e) => Some(e),
+            Self::Mode(e) => Some(e),
+            Self::Metadata(e) => Some(e),
+            Self::Stream(e) => Some(e),
+            Self::WrongRecipient { .. } | Self::WrongLength { .. } => None,
+        }
+    }
+}
+
+impl From<io::Error> for HybridError {
+    fn from(e: io::Error) -> Self {
+        Self::Io(e)
+    }
+}
+
+impl From<x_wing::Error> for HybridError {
+    fn from(e: x_wing::Error) -> Self {
+        Self::Kem(e)
+    }
+}
+
+impl From<ModeError> for HybridError {
+    fn from(e: ModeError) -> Self {
+        Self::Mode(e)
+    }
+}
+
+impl From<MetadataError> for HybridError {
+    fn from(e: MetadataError) -> Self {
+        Self::Metadata(e)
+    }
+}
+
+impl From<StreamError> for HybridError {
+    fn from(e: StreamError) -> Self {
+        Self::Stream(e)
     }
 }

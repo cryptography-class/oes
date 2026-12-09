@@ -1,3 +1,4 @@
+mod file;
 mod hex;
 mod key_file;
 mod metadata;

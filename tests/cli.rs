@@ -371,3 +371,150 @@ fn pixel_round_trip_with_threads_before_and_after_the_command() {
         }
     }
 }
+
+// ---- xwing ----
+
+#[cfg(feature = "xwing")]
+mod xwing {
+    use super::*;
+
+    /// Runs `oes xwing` with `args` and asserts that it succeeds.
+    fn xwing(args: &[&OsStr], context: &str) -> Output {
+        let output = oes([OsStr::new("xwing")].iter().chain(args));
+        assert_success(&output, context);
+        output
+    }
+
+    /// Generates the key pair `name` in `dir` and returns the fingerprint printed.
+    fn keygen(dir: &TempDir, name: &str) -> String {
+        let path = dir.path().join(name);
+        let output = xwing(
+            &[OsStr::new("keygen"), OsStr::new("-o"), path.as_os_str()],
+            "keygen",
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let line = stdout.lines().find(|l| l.contains("Fingerprint")).unwrap();
+        line.split_whitespace().last().unwrap().to_owned()
+    }
+
+    fn decrypt(dir: &TempDir, key: &str) -> Output {
+        let (enc, restored, key) = (
+            dir.path().join("out.enc"),
+            dir.path().join("restored.bin"),
+            dir.path().join(key),
+        );
+        let args = [OsStr::new("xwing"), OsStr::new("decrypt"), OsStr::new("-i")];
+        oes(args.into_iter().chain([
+            enc.as_os_str(),
+            OsStr::new("-o"),
+            restored.as_os_str(),
+            OsStr::new("-k"),
+            key.as_os_str(),
+        ]))
+    }
+
+    /// Generates alice's key pair and encrypts `in.bin` for her into `out.enc`.
+    fn encrypted_for_alice(dir: &TempDir, data: &[u8]) {
+        keygen(dir, "alice");
+        let (input, enc, recipient) = (
+            dir.path().join("in.bin"),
+            dir.path().join("out.enc"),
+            dir.path().join("alice.pub"),
+        );
+        fs::write(&input, data).unwrap();
+        xwing(
+            &[
+                OsStr::new("encrypt"),
+                OsStr::new("-i"),
+                input.as_os_str(),
+                OsStr::new("-o"),
+                enc.as_os_str(),
+                OsStr::new("-r"),
+                recipient.as_os_str(),
+                OsStr::new("--threads"),
+                OsStr::new("4"),
+            ],
+            "encrypt",
+        );
+    }
+
+    #[test]
+    fn xwing_round_trip_restores_the_file() {
+        let dir = TempDir::new("cli-xwing");
+        // Over 1024 blocks, so four threads split the work.
+        let data = sample(40_000);
+        encrypted_for_alice(&dir, &data);
+        assert_eq!(
+            dir.entries(),
+            [
+                "alice.key",
+                "alice.pub",
+                "in.bin",
+                "out.enc",
+                "out.enc.metadata"
+            ]
+        );
+
+        assert_success(&decrypt(&dir, "alice.key"), "decrypt");
+        assert_eq!(fs::read(dir.path().join("restored.bin")).unwrap(), data);
+    }
+
+    #[test]
+    fn xwing_fingerprint_matches_keygen() {
+        let dir = TempDir::new("cli-xwing");
+        let printed = keygen(&dir, "alice");
+        let public = dir.path().join("alice.pub");
+        let output = xwing(
+            &[
+                OsStr::new("fingerprint"),
+                OsStr::new("-k"),
+                public.as_os_str(),
+            ],
+            "fingerprint",
+        );
+        assert_eq!(String::from_utf8(output.stdout).unwrap().trim(), printed);
+        assert_eq!(printed.len(), 64);
+    }
+
+    #[test]
+    fn xwing_decrypt_with_another_key_fails_without_output() {
+        let dir = TempDir::new("cli-xwing");
+        encrypted_for_alice(&dir, &sample(100));
+        keygen(&dir, "bob");
+
+        let output = decrypt(&dir, "bob.key");
+        assert!(!output.status.success());
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("private key belongs to"), "{stderr}");
+        assert!(!dir.path().join("restored.bin").exists());
+    }
+
+    #[test]
+    fn xwing_decrypt_of_a_changed_tag_fails_without_output() {
+        let dir = TempDir::new("cli-xwing");
+        encrypted_for_alice(&dir, &sample(100));
+        let meta_path = dir.path().join("out.enc.metadata");
+        let json = fs::read_to_string(&meta_path).unwrap();
+        let start = json.find("\"tag\": \"").unwrap() + "\"tag\": \"".len();
+        let digit = if json.as_bytes()[start] == b'0' {
+            "1"
+        } else {
+            "0"
+        };
+        let changed = format!("{}{digit}{}", &json[..start], &json[start + 1..]);
+        fs::write(&meta_path, changed).unwrap();
+
+        let output = decrypt(&dir, "alice.key");
+        assert!(!output.status.success());
+        assert_eq!(
+            dir.entries(),
+            [
+                "alice.key",
+                "alice.pub",
+                "in.bin",
+                "out.enc",
+                "out.enc.metadata"
+            ]
+        );
+    }
+}
