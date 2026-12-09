@@ -50,8 +50,11 @@ fn keygen(args: &XwingKeygenArgs) -> CliResult<()> {
     }
 
     let key = DecapsulationKey::generate()?;
-    save_private_key(&key, &private_path, args.force)?;
+    // The public key goes first: if the private key then fails to save, an old
+    // private key under the same name is still there, and nothing encrypted for
+    // it is lost.
     save_public_key(key.encapsulation_key(), &public_path, args.force)?;
+    save_private_key(&key, &private_path, args.force)?;
     print_table(
         "xwing keygen",
         &[
@@ -72,10 +75,7 @@ fn print_fingerprint(args: &XwingFingerprintArgs) -> CliResult<()> {
 fn encrypt_file(args: &XwingEncryptArgs, threads: u16) -> CliResult<()> {
     let started = Instant::now();
     let buffer_size = args.buffer_size as usize;
-    let meta_path = args
-        .meta
-        .clone()
-        .unwrap_or_else(|| default_metadata_path(&args.output));
+    let meta_path = default_metadata_path(&args.output);
     let recipient = load_public_key(&args.recipient)?;
 
     let mut input = File::open(&args.input).map_err(|e| with_path(&args.input, e))?;
@@ -125,10 +125,7 @@ fn encrypt_file(args: &XwingEncryptArgs, threads: u16) -> CliResult<()> {
 fn decrypt_file(args: &XwingDecryptArgs, threads: u16) -> CliResult<()> {
     let started = Instant::now();
     let buffer_size = args.buffer_size as usize;
-    let meta_path = args
-        .meta
-        .clone()
-        .unwrap_or_else(|| default_metadata_path(&args.input));
+    let meta_path = default_metadata_path(&args.input);
     let metadata = Metadata::load(&meta_path)?;
 
     let mut input = File::open(&args.input).map_err(|e| with_path(&args.input, e))?;

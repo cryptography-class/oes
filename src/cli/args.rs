@@ -208,15 +208,12 @@ pub struct XwingEncryptArgs {
     /// File to encrypt.
     #[arg(short, long)]
     pub input: PathBuf,
-    /// Encrypted file to create.
+    /// Encrypted file to create, with its metadata in the same path plus .metadata.
     #[arg(short, long)]
     pub output: PathBuf,
     /// The recipient's public key file.
     #[arg(short, long)]
     pub recipient: PathBuf,
-    /// Metadata file to create [default: the output path plus .metadata].
-    #[arg(long)]
-    pub meta: Option<PathBuf>,
     /// Size of the read and write buffer, in bytes.
     #[arg(long, default_value_t = DEFAULT_BUFFER_SIZE as u64,
           value_parser = clap::value_parser!(u64).range(1..=MAX_BUFFER_SIZE as u64))]
@@ -230,7 +227,7 @@ pub struct XwingEncryptArgs {
 #[cfg(feature = "xwing")]
 #[derive(Args)]
 pub struct XwingDecryptArgs {
-    /// Encrypted file.
+    /// Encrypted file, with its metadata in the same path plus .metadata.
     #[arg(short, long)]
     pub input: PathBuf,
     /// File to restore.
@@ -239,9 +236,6 @@ pub struct XwingDecryptArgs {
     /// Your private key file.
     #[arg(short, long)]
     pub key: PathBuf,
-    /// Metadata file [default: the input path plus .metadata].
-    #[arg(long)]
-    pub meta: Option<PathBuf>,
     /// Size of the read and write buffer, in bytes.
     #[arg(long, default_value_t = DEFAULT_BUFFER_SIZE as u64,
           value_parser = clap::value_parser!(u64).range(1..=MAX_BUFFER_SIZE as u64))]
