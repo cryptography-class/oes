@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use x_wing::{Ciphertext, DecapsulationKey};
 
-use crate::hybrid::errors::HybridError;
+use crate::hybrid::errors::{HybridError, MetadataError};
 use crate::hybrid::{Metadata, decrypt, encrypt, fingerprint};
 use crate::modes::errors::ModeError;
 use crate::stream::errors::StreamError;
@@ -270,4 +270,29 @@ fn decrypt_refuses_truncated_or_extra_data() {
     let longer = [data.as_slice(), &[0]].concat();
     let result = opened(&key, &metadata, &longer);
     assert!(wrong_length(&result), "extended: {result:?}");
+}
+
+#[test]
+fn decrypt_refuses_clear_parts_longer_than_size_without_output() {
+    let key = key(1);
+    let (mut metadata, _) = sealed(&key, b"");
+    metadata.header_length = 1;
+
+    let mut out = Vec::new();
+    let result = decrypt(
+        &key,
+        &metadata,
+        &mut Cursor::new(b"x"),
+        &mut out,
+        BUF_SIZE,
+        false,
+    );
+    assert!(
+        matches!(
+            result,
+            Err(HybridError::Metadata(MetadataError::OutOfRange(_)))
+        ),
+        "{result:?}"
+    );
+    assert!(out.is_empty());
 }

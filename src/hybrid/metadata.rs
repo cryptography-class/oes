@@ -256,9 +256,9 @@ impl Metadata {
             .saturating_sub(self.header_length.saturating_add(self.trailer_length))
     }
 
-    /// Checks the lengths against each other. [`parse`](Self::parse) and
-    /// [`to_json`](Self::to_json) both call it.
-    fn validate(&self) -> Result<(), MetadataError> {
+    /// Checks the lengths against each other. [`parse`](Self::parse),
+    /// [`to_json`](Self::to_json) and [`decrypt`](super::decrypt) call it.
+    pub(super) fn validate(&self) -> Result<(), MetadataError> {
         match self.header_length.checked_add(self.trailer_length) {
             Some(clear) if clear <= self.size => {}
             _ => return Err(MetadataError::OutOfRange("header_length + trailer_length")),

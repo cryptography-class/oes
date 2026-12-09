@@ -155,6 +155,8 @@ pub enum HybridError {
     Kem(x_wing::Error),
     /// The GCM mode refused its parameters.
     Mode(ModeError),
+    /// The metadata lengths don't fit together.
+    Metadata(MetadataError),
     /// Streaming the data failed: an I/O error, a message too long for GCM, or a
     /// failed tag check.
     Stream(StreamError),
@@ -171,6 +173,7 @@ impl fmt::Display for HybridError {
             Self::Io(e) => write!(f, "{e}"),
             Self::Kem(e) => write!(f, "key encapsulation failed: {e}"),
             Self::Mode(e) => write!(f, "{e}"),
+            Self::Metadata(e) => write!(f, "{e}"),
             Self::Stream(e) => write!(f, "{e}"),
             Self::WrongRecipient { file, key } => write!(
                 f,
@@ -194,6 +197,7 @@ impl std::error::Error for HybridError {
             Self::Io(e) => Some(e),
             Self::Kem(e) => Some(e),
             Self::Mode(e) => Some(e),
+            Self::Metadata(e) => Some(e),
             Self::Stream(e) => Some(e),
             Self::WrongRecipient { .. } | Self::WrongLength { .. } => None,
         }
@@ -215,6 +219,12 @@ impl From<x_wing::Error> for HybridError {
 impl From<ModeError> for HybridError {
     fn from(e: ModeError) -> Self {
         Self::Mode(e)
+    }
+}
+
+impl From<MetadataError> for HybridError {
+    fn from(e: MetadataError) -> Self {
+        Self::Metadata(e)
     }
 }
 

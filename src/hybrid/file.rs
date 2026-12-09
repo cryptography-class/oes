@@ -88,6 +88,10 @@ where
 ///
 /// # Errors
 ///
+/// - [`HybridError::Metadata`] if the clear parts are longer than `size`, or the
+///   encrypted part is longer than
+///   [`MAX_PLAINTEXT_LEN`](crate::modes::gcm::MAX_PLAINTEXT_LEN). Metadata from
+///   [`Metadata::parse`] never is. Nothing is read or written.
 /// - [`HybridError::WrongRecipient`] if `metadata` names a recipient other than
 ///   the owner of `key`. Nothing is read or written.
 /// - [`HybridError::WrongLength`] if `reader` holds fewer or more bytes than the
@@ -108,6 +112,7 @@ where
     R: Read + ?Sized,
     W: Write + ?Sized,
 {
+    metadata.validate()?;
     if let Some(file) = metadata.recipient {
         let own = fingerprint(key.encapsulation_key());
         if file != own {
